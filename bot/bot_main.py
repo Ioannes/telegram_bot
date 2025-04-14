@@ -1,19 +1,40 @@
 #! /srv/tg_diary/tg_diary_venv/bin/python
 
 import os
-from pprint import pprint as pp
+import logging
+from logging.handlers import RotatingFileHandler
+import signal
+import importlib
 from dotenv import load_dotenv
 from datetime import datetime
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes, ApplicationBuilder, MessageHandler, filters
 from aiohttp import web
-import signal
 
 from db.models import async_session, Message
+import handlers
 
 
 # Загружаем .env
 load_dotenv(dotenv_path="/srv/tg_diary/.env")
+
+# Logger
+LOG_FILE = os.getenv("LOG_FILE")
+rotating_handler = RotatingFileHandler(
+    LOG_FILE,
+    maxBytes=1 * 1024 * 100,
+    backupCount=5,
+    encoding='utf-8'
+)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    handlers=[
+        rotating_handler,
+        ##logging.StreamHandler()  # Если хочешь видеть логи и в консоли
+    ]
+)
+logger = logging.getLogger(__name__)
 
 TOKEN = os.getenv("BOT_TOKEN")
 WEBHOOK_HOST = os.getenv("WEBHOOK_HOST")
@@ -23,28 +44,13 @@ WEBHOOK_URL = f"{WEBHOOK_HOST}{WEBHOOK_PATH}"
 aio_app = web.Application()
 tg_app = ApplicationBuilder().token(TOKEN).build()
 
-async def hello(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    print("Hello handler")
-    await update.message.reply_text(f'Hello {update.effective_user.first_name}')
+handlers.setup_handlers(tg_app)
 
-tg_app.add_handler(CommandHandler("hello", hello))
-
-# Хендлер для любых текстовых сообщений (не команд)
-async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_id = update.effective_user.id
-    username = update.effective_user.username
-    text = update.message.text
-    timestamp = datetime.utcnow()
-
-    async with async_session() as session:
-        msg = Message(user_id=user_id, username=username, text=text, timestamp=timestamp)
-        session.add(msg)
-        await session.commit()
-
-    await update.message.reply_text("Принято и сохранено 💾")
-
-# Добавляем хендлер
-tg_app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
+def reload_handlers():
+    importlib.reload(handlers)
+    tg_app.handlers.clear()  # очищаем текущие хендлеры
+    handlers.setup_handlers(tg_app)
+    logger.info("✅ Handlers reloaded.")
 
 # Функция запуска сервера с aiohttp
 async def webhook_handler(request):
@@ -57,16 +63,16 @@ async def on_startup(app):
     await tg_app.initialize()
     await tg_app.start()
     await tg_app.bot.set_webhook(WEBHOOK_URL)
-    print(f"Webhook установлен на {WEBHOOK_URL}")
+    logger.info(f"Webhook установлен на {WEBHOOK_URL}")
 
 async def on_shutdown(app):
-    print("Завершаем работу...")
+    logger.info("Завершаем работу...")
     await aio_app.cleanup()
     await tg_app.bot.delete_webhook()
     await tg_app.stop()
 
 async def healthcheck(request):
-    print("healthcheck")
+    logger.info("healthcheck")
     return web.Response(text="OK")
 
 def main():
@@ -74,6 +80,9 @@ def main():
     aio_app.router.add_post(WEBHOOK_PATH, webhook_handler)
     aio_app.on_startup.append(on_startup)
     aio_app.on_shutdown.append(on_shutdown)
+
+    # Обработка сигнала SIGUSR1
+    signal.signal(signal.SIGUSR1, lambda s, f: reload_handlers())
 
     # Запускаем aiohttp сервер
     web.run_app(aio_app, host="0.0.0.0", port=8443)
