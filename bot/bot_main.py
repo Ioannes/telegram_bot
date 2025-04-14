@@ -28,7 +28,7 @@ rotating_handler = RotatingFileHandler(
 )
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s",
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     handlers=[
         rotating_handler,
         ##logging.StreamHandler()  # Если хочешь видеть логи и в консоли
