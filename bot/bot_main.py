@@ -1,16 +1,17 @@
 #! /srv/tg_diary/tg_diary_venv/bin/python
 
-import os
-import logging
-from logging.handlers import RotatingFileHandler
-import signal
 import importlib
+import logging
+import os
+import signal
+from logging.handlers import RotatingFileHandler
+
+import handlers
+from aiohttp import web
 from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import ApplicationBuilder
-from aiohttp import web
 
-import handlers
 # from mqtt_listener import mqtt_to_telegram_loop
 
 
@@ -20,10 +21,7 @@ load_dotenv(dotenv_path="/srv/tg_diary/.env")
 # Logger
 LOG_FILE = os.getenv("LOG_FILE")
 rotating_handler = RotatingFileHandler(
-    LOG_FILE,
-    maxBytes=1 * 1024 * 100,
-    backupCount=5,
-    encoding='utf-8'
+    LOG_FILE, maxBytes=1 * 1024 * 100, backupCount=5, encoding="utf-8"
 )
 logging.basicConfig(
     level=logging.INFO,
@@ -31,7 +29,7 @@ logging.basicConfig(
     handlers=[
         rotating_handler,
         # logging.StreamHandler()  # Если хочешь видеть логи и в консоли
-    ]
+    ],
 )
 logger = logging.getLogger(__name__)
 
@@ -95,6 +93,6 @@ def main():
     web.run_app(aio_app, host="0.0.0.0", port=8443)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
 
     main()

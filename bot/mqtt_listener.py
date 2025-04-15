@@ -1,5 +1,6 @@
-import os
 import logging
+import os
+
 from asyncio_mqtt import Client, MqttError
 
 logger = logging.getLogger(__name__)
@@ -19,8 +20,6 @@ async def mqtt_to_telegram_loop(application):
                 async for message in messages:
                     text = message.payload.decode()
                     logger.info(f"Получено сообщение из MQTT: {text}")
-                    await application.bot.send_message(
-                        chat_id=MQTT_CHAT_ID, text=text
-                    )
+                    await application.bot.send_message(chat_id=MQTT_CHAT_ID, text=text)
     except MqttError as e:
         logger.error(f"Ошибка MQTT: {e}")
