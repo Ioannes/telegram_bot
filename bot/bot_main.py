@@ -6,13 +6,12 @@ from logging.handlers import RotatingFileHandler
 import signal
 import importlib
 from dotenv import load_dotenv
-from datetime import datetime
 from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes, ApplicationBuilder, MessageHandler, filters
+from telegram.ext import ApplicationBuilder
 from aiohttp import web
 
-from db.models import async_session, Message
 import handlers
+# from mqtt_listener import mqtt_to_telegram_loop
 
 
 # Загружаем .env
@@ -31,7 +30,7 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     handlers=[
         rotating_handler,
-        ##logging.StreamHandler()  # Если хочешь видеть логи и в консоли
+        # logging.StreamHandler()  # Если хочешь видеть логи и в консоли
     ]
 )
 logger = logging.getLogger(__name__)
@@ -46,11 +45,13 @@ tg_app = ApplicationBuilder().token(TOKEN).build()
 
 handlers.setup_handlers(tg_app)
 
+
 def reload_handlers():
     importlib.reload(handlers)
     tg_app.handlers.clear()  # очищаем текущие хендлеры
     handlers.setup_handlers(tg_app)
     logger.info("✅ Handlers reloaded.")
+
 
 # Функция запуска сервера с aiohttp
 async def webhook_handler(request):
@@ -59,21 +60,27 @@ async def webhook_handler(request):
     await tg_app.update_queue.put(update)
     return web.Response()
 
+
 async def on_startup(app):
     await tg_app.initialize()
     await tg_app.start()
     await tg_app.bot.set_webhook(WEBHOOK_URL)
     logger.info(f"Webhook установлен на {WEBHOOK_URL}")
+    # aio_app['mqtt_task'] = asyncio.create_task(mqtt_to_telegram_loop(tg_app))
+
 
 async def on_shutdown(app):
     logger.info("Завершаем работу...")
+    # await aio_app['mqtt_task'].cancel()
     await aio_app.cleanup()
     await tg_app.bot.delete_webhook()
     await tg_app.stop()
 
+
 async def healthcheck(request):
     logger.info("healthcheck")
     return web.Response(text="OK")
+
 
 def main():
     aio_app.router.add_get(f"{WEBHOOK_PATH}/healthcheck", healthcheck)
@@ -86,6 +93,7 @@ def main():
 
     # Запускаем aiohttp сервер
     web.run_app(aio_app, host="0.0.0.0", port=8443)
+
 
 if __name__ == '__main__':
 
