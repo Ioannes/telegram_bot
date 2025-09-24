@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import (AsyncAttrs, async_sessionmaker,
                                     create_async_engine)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+
 # Загружаем .env
 load_dotenv(dotenv_path="/srv/tg_diary/.env")
 
@@ -34,3 +35,13 @@ class Message(Base):
     timestamp: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )
+
+
+class Label(Base):
+    __tablename__ = "labels"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer)
+    username: Mapped[str] = mapped_column(String(64), nullable=True)
+    text: Mapped[str] = mapped_column(Text, nullable=True)
+    label_date: Mapped[datetime] = mapped_column(DateTime)

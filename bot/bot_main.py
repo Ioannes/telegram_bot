@@ -7,12 +7,12 @@ import signal
 from logging.handlers import RotatingFileHandler
 
 import handlers
+import labels
+
 from aiohttp import web
 from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import ApplicationBuilder
-
-# from mqtt_listener import mqtt_to_telegram_loop
 
 
 # Загружаем .env
@@ -42,12 +42,15 @@ aio_app = web.Application()
 tg_app = ApplicationBuilder().token(TOKEN).build()
 
 handlers.setup_handlers(tg_app)
+labels.setup_handlers(tg_app)
 
 
 def reload_handlers():
     importlib.reload(handlers)
+    importlib.reload(labels)
     tg_app.handlers.clear()  # очищаем текущие хендлеры
     handlers.setup_handlers(tg_app)
+    labels.setup_handlers(tg_app)
     logger.info("✅ Handlers reloaded.")
 
 
@@ -64,12 +67,10 @@ async def on_startup(app):
     await tg_app.start()
     await tg_app.bot.set_webhook(WEBHOOK_URL)
     logger.info(f"Webhook установлен на {WEBHOOK_URL}")
-    # aio_app['mqtt_task'] = asyncio.create_task(mqtt_to_telegram_loop(tg_app))
 
 
 async def on_shutdown(app):
     logger.info("Завершаем работу...")
-    # await aio_app['mqtt_task'].cancel()
     await aio_app.cleanup()
     await tg_app.bot.delete_webhook()
     await tg_app.stop()
@@ -88,6 +89,7 @@ def main():
 
     # Обработка сигнала SIGUSR1
     signal.signal(signal.SIGUSR1, lambda s, f: reload_handlers())
+    signal.signal(signal.SIGINT, lambda s, f: on_shutdown())
 
     # Запускаем aiohttp сервер
     web.run_app(aio_app, host="0.0.0.0", port=8443)
