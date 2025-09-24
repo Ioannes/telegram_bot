@@ -35,22 +35,25 @@ label_h = int(label_h_mm * dpi / 25.4)
 
 
 async def date_barcode(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-
     user_id = update.effective_user.id
 
-# Создаём белый фон
+    # Создаём белый фон
     label = Image.new("1", (label_w, label_h), 1)  # 1 = монохром, 1=белый
     draw = ImageDraw.Draw(label)
 
-# Текст
+    # Текст
     label_id = 4
     id_number = f"ID {label_id:04}"
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
 
-    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 42)
+    font = ImageFont.truetype(
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 42
+    )
     draw.text((20, 15), now, font=font, fill=0)
 
-    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 60)
+    font = ImageFont.truetype(
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 60
+    )
     draw.text((20, 80), id_number, font=font, fill=0)
 
     qr_text = f"ID:{label_id} {now}"
@@ -60,7 +63,7 @@ async def date_barcode(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         version=2,  # 25x25 модулей
         error_correction=qrcode.constants.ERROR_CORRECT_M,
         box_size=5,  # 5 пикселей на модуль
-        border=4,    # 4 модуля вокруг
+        border=4,  # 4 модуля вокруг
     )
 
     qr.add_data(qr_text)
@@ -72,18 +75,25 @@ async def date_barcode(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     logger.info(f"Date: {now}")
 
     buffer = io.BytesIO()
-    label.save(buffer, format='PNG')
+    label.save(buffer, format="PNG")
     buffer.seek(0)
 
     await update.message.reply_photo(photo=buffer)
-    #await update.message.reply_text(f"Data:"{qr_text} Len:{len(qr_text)} Размер: {img.size}")
+    # await update.message.reply_text(f"Data:"{qr_text} Len:{len(qr_text)} Размер: {img.size}")
 
     if user_id in ALLOWED_USERS:
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmpfile:
             label.save(tmpfile.name, format="PNG")
             try:
                 result = subprocess.run(
-                    ["lp", "-d", "Xprinter_XP-365B", "-o", "media=Custom.58x40mm", tmpfile.name],
+                    [
+                        "lp",
+                        "-d",
+                        "Xprinter_XP-365B",
+                        "-o",
+                        "media=Custom.58x40mm",
+                        tmpfile.name,
+                    ],
                     check=True,
                     capture_output=True,
                     text=True,
